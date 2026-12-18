@@ -11,4 +11,4 @@ app="$tmp/build/Build/Products/Release-iphoneos/JGolf.app"
 test -f "$app/index.html"
 test -f "$app/Assets.car"
 test -f "$app/PrivacyInfo.xcprivacy"
-xcrun lipo -verify_arch arm64 "$app/JGolf"
+xcrun lipo "$app/JGolf" -verify_arch arm64
