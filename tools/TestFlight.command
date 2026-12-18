@@ -10,7 +10,12 @@ if ((version < 26)); then
   echo "Välj Xcode 26 eller senare i Xcode → Settings → Locations."
   exit 1
 fi
-echo "J.GOLF · Skapa ett lokalt iPhone-arkiv. Ingen uppladdning görs."
+mode=${1:---archive}
+case "$mode" in
+  --upload) echo "J.GOLF · Signera och ladda upp en TestFlight-version till App Store Connect." ;;
+  --archive) echo "J.GOLF · Skapa ett lokalt arkiv utan uppladdning." ;;
+  *) echo "Välj --upload eller --archive"; exit 1 ;;
+esac
 echo "Ditt Apple-konto behöver vara tillagt i Xcode → Settings → Accounts."
 read -r -p "Apple Team ID (10 tecken): " team
 if [[ ! "$team" =~ ^[A-Z0-9]{10}$ ]]; then
@@ -33,5 +38,33 @@ xcodebuild -project ios/JGolf.xcodeproj -scheme JGolf -configuration Release \
 app="$archive/Products/Applications/JGolf.app"
 codesign --verify --strict "$app"
 test -f "$app/index.html"
-echo "Arkivet är skapat. Välj Distribute App → TestFlight & App Store i Xcode."
-open -a Xcode "$archive"
+if [[ "$mode" == --archive ]]; then
+  echo "Välj Distribute App → TestFlight & App Store i Xcode."
+  open -a Xcode "$archive"
+  exit 0
+fi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cat >"$work/ExportOptions.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>method</key><string>app-store-connect</string>
+  <key>teamID</key><string>$team</string>
+  <key>signingStyle</key><string>automatic</string>
+  <key>destination</key><string>upload</string>
+  <key>manageAppVersionAndBuildNumber</key><true/>
+  <key>uploadSymbols</key><true/>
+</dict></plist>
+PLIST
+plutil -lint "$work/ExportOptions.plist"
+echo "Laddar upp $bundle för team $team. Xcode kan justera byggnumret."
+if ! xcodebuild -exportArchive -archivePath "$archive" -exportPath "$work/export" \
+  -allowProvisioningUpdates -exportOptionsPlist "$work/ExportOptions.plist"; then
+  echo "Uppladdningen kunde inte bekräftas. Kontrollera apposten och signeringen i Xcode."
+  echo "Arkivet finns kvar i $archive"
+  open -a Xcode "$archive"
+  exit 1
+fi
+echo "Uppladdningskommandot slutfört. Kontrollera Apples bearbetning under TestFlight."
+open https://appstoreconnect.apple.com/apps
