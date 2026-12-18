@@ -1,0 +1,187 @@
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#101f31"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="J.GOLF"><title>J.GOLF</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}body{margin:0;background:#101f31;color:#fffbe8;font:bold 16px 'Courier New',monospace;height:100dvh;display:flex;flex-direction:column;overflow:hidden}header,footer{padding:12px max(16px,calc(50vw - 350px))}header,.row,button,.stat{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding-top:calc(10px + env(safe-area-inset-top))}strong{font:italic 1000 29px Arial;letter-spacing:-2px;margin-right:auto}em,#power{color:#d2fc58}button{color:inherit;background:#24374a;border:0;border-radius:10px;justify-content:center;min-height:44px;min-width:44px;font:inherit;cursor:pointer;box-shadow:0 3px #070f1c}button:active{transform:translateY(2px);box-shadow:none}svg{width:23px;height:23px;stroke:currentColor;stroke-width:2;fill:none}main{flex:1;position:relative;min-height:0}canvas{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}section{position:absolute;inset:14px max(14px,calc(50vw - 350px)) auto;display:flex;justify-content:space-between;color:#102c40;pointer-events:none}small{font-size:11px;letter-spacing:1.2px;display:block;margin-bottom:4px}section b{font-size:22px}#msg{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px;text-shadow:1px 2px #142135;pointer-events:none}footer{padding-block:16px calc(17px + env(safe-area-inset-bottom))}.club{flex:1;text-align:center}.club button{font:24px Arial}#shot,.primary{background:#d2fc58;color:#102131;font:1000 italic 21px Arial;box-shadow:0 4px #81ac32;width:36%;height:58px}.meter{margin-bottom:10px}input{width:100%;height:42px;appearance:none;background:transparent;touch-action:none;margin:0}input::-webkit-slider-runnable-track{height:13px;border-radius:4px;background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 3px),#101f31 calc(5% - 3px) 5%),linear-gradient(to right,#cafa54 var(--p),#33495b var(--p))}input::-webkit-slider-thumb{appearance:none;width:14px;height:29px;background:white;border-radius:4px;margin-top:-8px;box-shadow:0 2px 3px #1238}input::-moz-range-progress{background:#cafa54;height:12px}dialog{border:none;background:#142639;color:inherit;width:min(92%,410px);border-radius:18px;text-align:center;padding:22px;max-height:90dvh}dialog::backdrop{background:#091327a8}dialog button{width:100%;margin-top:14px}dialog .primary{width:100%}table{width:100%;font-size:14px;border-spacing:0 3px}td{background:#23384a;padding:5px}h2{font:900 italic 30px Arial;margin:8px}p{line-height:1.5}button:disabled{opacity:.6}@media(max-height:550px){header,footer{padding-block:4px 7px}.meter{margin:0}footer{display:flex;align-items:center;gap:16px}footer>.row,.meter{flex:1}#msg{display:none}section{top:5px}#shot{height:44px}}
+[hidden]{display:none!important}input[type=text]{user-select:text;appearance:auto;background:#fffbea;color:#142639;border:0;border-radius:9px;padding:12px;font:bold 17px monospace;margin:14px auto 6px;touch-action:auto;text-align:center}.notice,#err{font:14px/1.35 Arial;color:#c2d3e2;margin:6px auto}#err{color:#ffcb83}#live{width:100%;border-radius:0;color:#d2fc58;font-size:13px;white-space:pre;overflow:hidden}dialog{max-height:92dvh;padding:18px}td{word-break:break-word}header{gap:6px}#code{text-transform:uppercase}@media(max-width:350px){header button{min-width:38px}strong{font-size:25px}} </style>
+<header><strong>J<em>.</em>GOLF</strong><button id="ranking" aria-label="Topplista"><svg viewBox="0 0 24 24"><path d="M7 3H17V10A5 5 0 0 1 7 10Z M7 5H3Q3 12 8 12M17 5H21Q21 12 16 12M12 15V20M7 21H17"/></svg></button><button id="sound" aria-label="Ljud"></button><button id="card" aria-label="Scorekort"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10H21M9 10V20M15 10V20M3 15H21"/></svg></button><button id="help" aria-label="Spelguide">?</button></header>
+<button hidden id="live"></button><main><canvas></canvas><section><div><small>HÅL <span id="hole"></span></small><b id="par"></b></div><div><small>KVAR</small><b id="left"></b></div><div><small>SLAG</small><b id="count"></b></div><div><small>TOTAL</small><b id="total"></b></div></section><div id="msg"></div></main>
+<footer><div class="meter"><div class="row"><small>KRAFT</small><span id="power"></span></div><input aria-label="Slagkraft" type="range" min="1" max="100" value="90"></div><div class="row"><div class="row club"><button id="prev" aria-label="Förra klubban">‹</button><div><small id="range"></small><span id="club"></span></div><button id="next" aria-label="Nästa klubba">›</button></div><button id="shot">SLÅ ↗</button></div></footer>
+<dialog></dialog>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),bg=document.createElement('canvas'),a=bg.getContext('2d'),slider=$('input'),modal=$('dialog'),pi=Math.PI;
+const holes=[ [345,4,0,42,58,75],[148,3,7,28,69,85],[464,5,-4,57,72,41],[312,4,12,24,39,68],[177,3,-8,51,81,17],[396,4,4,67,81,47],[507,5,8,33,45,79],[270,4,-5,60,78,38],[355,4,5,40,63,84],[378,4,-6,26,47,63],[164,3,10,39,76,83],[480,5,0,51,68,31],[327,4,9,65,84,38],[202,3,-9,20,71,79],[411,4,6,36,55,72],[284,4,11,45,76,28],[526,5,-3,61,78,39],[368,4,8,48,70,82]];
+let state={scores:[],x:0,n:0,best:null},audio,on=true,W,H,D,P,L,R,B,E,idx,k,anim=null,seed,scale,base;
+try{state=JSON.parse(localStorage.jgolf2)||state}catch{}
+function save(){try{localStorage.jgolf2=JSON.stringify(state)}catch{}}
+function tone(f,t=.1,delay=0){if(!on||!audio)return;let o=audio.createOscillator(),v=audio.createGain(),s=audio.currentTime+delay;o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(.22,s);v.gain.exponentialRampToValueAtTime(.001,s+t);o.connect(v).connect(audio.destination);o.start(s);o.stop(s+t)}
+function soundIcon(){$('#sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z M16 9Q19 12 16 15 '+(on?'M19 6Q25 12 19 18':'M2 2L22 22')+'"/></svg>'}soundIcon();$('#sound').onclick=()=>{on=!on;soundIcon()}
+const names=['Driver','Trä 3','Järn 5','Järn 8','Wedge','Putter'],dist=[244,210,166,131,85,32],height=[.19,.24,.31,.39,.5,0];
+const rnd=()=>((seed=seed*16807%2147483647)/2147483647),X=x=>W*.115+x*scale,water=x=>x>L&&x<R,sand=x=>Math.abs(x-B)<D*.048,green=x=>Math.abs(x-D)<Math.min(25,D*.094),Y=x=>base-E*Math.max(0,Math.min(1,(x/D-.18)/.68))+Math.sin(x/D*pi*(3+idx%3))*Math.min(1,Math.max(0,Math.min(x/D-.06,.88-x/D)*9))*H*.028;
+function box(ctx,x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))}
+const r=(...args)=>box(a,...args),q=(...args)=>box(g,...args);
+function pine(x,y,h,col,lit){r(x-1,y-h,3,h,col);for(let i=0;i<5;i++){let b=h*(.12+i*.16);for(let j=0;j<h*.27;j+=2){let w=Math.floor(j*(.35+i*.09));r(x-w,y-h+b+j,2*w+1,2,col);r(x-w,y-h+b+j,w*.72,2,lit)}}}
+function landscape(){
+seed=142+idx*177;let sunset=idx%3===2;let grad=a.createLinearGradient(0,0,0,H*.63);grad.addColorStop(0,sunset?'#ffad94':'#54c5fa');grad.addColorStop(1,sunset?'#ffe598':'#d7f6ec');r(0,0,W,H,grad)
+let sx=W*.73,sy=H*.263,rad=Math.min(W*.083,H*.078);
+for(let f of [1.45,1.22,1])for(let i=-Math.floor(rad*f);i<=rad*f;i++){let w=Math.sqrt((rad*f)**2-i*i);r(sx-w,sy+i,2*w,1,f==1?'#fffbd1':'#fffad32e')}
+for(let i=0;i<W/70+2;i++){let x=rnd()*W,y=H*(.18+rnd()*.23);for(let j=0;j<7;j++){let h=3+Math.floor(Math.sin(j*pi/7)*rnd()*12);r(x+j*6,y-h,13,h,'#fffef1');r(x+j*6,y,16,3,'#daeff1')}}
+for(let i=0;i<3;i++){let noise=0;for(let x=0;x<W;x++){noise=noise*.91+rnd()*3-1.5;let m=Math.abs(((x/W* (3+i)+.17+i*.38+idx*.13)%1)-.5)*2,y=H*(.328+i*.105+m*(.18-i*.052))+noise;r(x,y,1,H,['#80bad1','#539ab1','#317c88'][i]);if(i==0&&m<.29+.09*Math.sin(x*.45))r(x,y,1,1+H*.093*(.35-m),'#e2f5ee');if(i==2&&x%3==0)pine(x,y+3,6+rnd()*13,'#317c88','#408896')}}
+for(let x=0;x<W;x+=3){let y=H*(.637+.03*Math.sin(x*.054));r(x,y,4,H,'#185d60');pine(x,y,8+rnd()*21,'#185d60','#227265')}
+let lake=base+H*.061;r(0,H*.66,W,H,'#3aabc2');for(let i=0;i<W;i++)r(rnd()*W,H*(.665+rnd()*.16),2+rnd()*15,1,rnd()<.5?'#84e5e0':'#238cb2')
+for(let i=0;i<21;i++){let x=rnd()*W,t=(x-W*.115)/scale;if(!water(t)&&Math.abs(t-D)>.095*D&&Math.abs(t)>.09*D)pine(x,Y(t)+4,H*(.043+rnd()*.115),'#13554a','#268153')}
+for(let x=0;x<W;x++){let t=(x-W*.115)/scale,y=Y(t);if(water(t)){y=lake+Math.min(t-L,R-t)*scale*.8;if(y>H*.885)y=H*.885}else if(t<L)y+=Math.max(0,5-(L-t)*scale)*1.5;else y+=Math.max(0,5-(t-R)*scale)*1.5;
+r(x,y,1,H,'#172a39');r(x,y,1,16+rnd()*6,'#423337');r(x,y,1,10+rnd()*4,'#84503a');r(x,y,1,7+rnd()*3,'#bf7944');if(!water(t)){r(x,y,1,5+rnd()*2,sand(t)?'#d8a34c':'#308344');r(x,y,1,3,sand(t)?'#ffe3a0':green(t)?'#d3ff6a':'#93dc3e');r(x,y,1,1,sand(t)?'#fff5bc':'#cefa68')}if(x%3==0)r(x,y+11+rnd()*22,2,2,'#553c36')}
+for(let i=0;i<W*.45;i++)r(rnd()*W,H*(.88+.12*rnd()),2,1,'#243545')
+}
+function resize(){let z=Math.max(1.35,Math.min(c.clientWidth/230,c.clientHeight/235,2.4));W=bg.width=c.width=Math.round(c.clientWidth/z);H=bg.height=c.height=Math.round(c.clientHeight/z);scale=.765*W/D;base=H*.735;E=holes[idx][2]*H*.0038;landscape();draw()}
+function draw(){
+g.drawImage(bg,0,0);let x=X(D),y=Y(D);q(x-3,y,6,2,'#102233');q(x-1,y-29,2,29,'#fffcef');for(let i=0;i<11;i++)q(x,y-30+i,16-Math.abs(5-i)*2,1,i<6?'#ff4742':'#df2730')
+let dir=state.x>D?-1:1,bx=X(state.x),by=Y(state.x)-2;
+if(!anim){let s=plan();for(let i=1;i<=13;i++){let t=i*.052;let xx=state.x+s.d*t;if(X(xx)<0||X(xx)>W)break;let yy=flight(s,t);if(yy>Y(xx)&&!water(xx))break;q(X(xx)-1,yy-1,2,2,'#ffffff')}}
+let px=bx-dir*10,py=by+1;let sprite=['   rrrr  ','  rrrrrrr','  kksss  ','  kssss  ','    ss   ','  wwwww  ',' wwwwww  ',' wwsswww ',' wwwsssss',' wwwww  s',' bbbbb   ',' bbbbb   ',' bb bb   ',' bb  bb  ',' bb  bb  ',' ww  www '],colors={r:'#ff4737',k:'#392a2d',s:'#ffbc83',w:'#fffceb',b:'#17293f'};
+let size=H<190?1:1.5;for(let [i,row] of sprite.entries())for(let j=0;j<row.length;j++)if(colors[row[j]])q(px+dir*(j-4)*size,py+(i-16)*size,size,size,colors[row[j]])
+g.strokeStyle='#273446';g.lineWidth=1.6;g.beginPath();g.moveTo(px+dir*4*size,py-7*size);g.lineTo(anim?px-9*dir:bx-dir*3,anim?py-25:by);g.stroke()
+if(anim){bx=X(anim.x);by=anim.y}
+q(bx-2,by-1,5,4,'#12273d');q(bx-2,by-2,4,4,'white');q(bx-1,by-2,2,1,'#fff')
+}
+const remaining=()=>Math.abs(D-state.x),max=()=>dist[k]*(sand(state.x)&&k!==4?.63:1),score=()=>state.scores.reduce((s,n,i)=>s+n-holes[i][1],0),fmt=n=>n>0?'+'+n:n||'E';
+function plan(){let d=max()*slider.value/100*Math.sign(D-state.x);return {d,h:Math.min(H*.49,Math.abs(d)*scale*height[k]*1.65),start:state.x}}
+function flight(s,t){return (k===5?Y(s.start+s.d*t):Y(s.start)*(1-t)+Y(s.start+s.d)*t-4*s.h*t*(1-t))-2}
+function ui(){
+$('#hole').textContent=String(idx+1).padStart(2,'0')+'/18';$('#par').textContent='Par '+P;$('#count').textContent=state.n;$('#total').textContent=fmt(score());$('#left').textContent=Math.round(remaining()*10)/10+' m';$('#range').textContent=Math.round(max())+' M';$('#club').textContent=names[k];$('#power').textContent=slider.value+'%';slider.style.setProperty('--p',slider.value+'%');$('#shot').textContent=k===5?'PUTTA':'SLÅ '+(state.x>D?'↖':'↗');draw()
+}
+function setup(note=''){
+idx=Math.min(17,state.scores.length);[D,P,,L,R,B]=holes[idx];L*=D/100;R*=D/100;B*=D/100;
+k=sand(state.x)?4:remaining()<=32?5:remaining()>210?0:dist.findLastIndex(d=>d>=remaining());slider.value=k===5?65:90;resize();ui();$('#msg').textContent=note||(state.x===0?'Dra för kraft • Tryck för att slå':sand(state.x)?'Bunker • Använd wedge':green(state.x)?'På green':'Fairway')
+}
+function shot(){
+if(anim||modal.open)return;
+try{audio??=new AudioContext();audio.resume()}catch{}
+tone(250,.09);tone(830,.07,.02);
+let s=plan(),start=performance.now(),duration=520+Math.abs(s.d)*4,go=s.start+s.d,wet=water(go),out=X(go)>W-3||X(go)<3;
+if(k===5&&Math.min(go,state.x)<L&&Math.max(go,state.x)>L){go=L+1;wet=true;out=false;s.d=go-state.x}
+if(k===5&&Math.min(go,state.x)<R&&Math.max(go,state.x)>R){go=R-1;wet=true;out=false;s.d=go-state.x}
+let win=Math.abs(go-D)<(k===5?1.15:1.55)||(k===5&&Math.abs(s.d)>=remaining()&&Math.abs(go-D)<4);
+if(win)s.d=D-state.x;
+anim={x:s.start,y:Y(s.start)-2};lock(true);$('#msg').textContent='';
+function frame(now){
+let t=Math.min(1,(now-start)/duration),u=k===5?t*(2-t):t;anim={x:s.start+s.d*u,y:flight(s,u)};draw();
+if(t<1)return requestAnimationFrame(frame);
+anim=null;lock(false);state.n++;
+if(win){let n=state.n;state.scores.push(n);state.x=0;state.n=0;sync(true);[523,659,784,1046].forEach((f,i)=>tone(f,.28,.1*i));if(state.scores.length===18){state.best=Math.min(state.best??999,score());save();return card()}
+save();let label=n===1?'Hole-in-one!':({'-3':'Albatross','-2':'Eagle','-1':'Birdie',0:'Par',1:'Bogey',2:'Dubbelbogey'})[n-P]||'I hål!';
+show('<small>HÅL '+(idx+1)+' / 18</small><h2>'+label+'</h2><p>'+n+' slag · Par '+P+' · Totalt '+fmt(score())+'</p>','Nästa hål →',()=>setup());return}
+if(wet||out){state.n++;tone(108,.45);save();sync(true);setup((wet?'Vatten':'Utanför banan')+' • +1 pliktslag');return}
+state.x=Math.round(go*100)/100;tone(175,.12);save();sync(true);setup()
+}requestAnimationFrame(frame)
+}
+function lock(b){document.querySelectorAll('button,input').forEach(el=>el.disabled=b)}
+function show(html,label,fn=()=>{}){modal.innerHTML=html+'<button class="primary">'+label+'</button>';modal.querySelector('.primary').onclick=()=>{modal.close();fn()};modal.showModal()}
+modal.oncancel=e=>e.preventDefault()
+function reset(){state={scores:[],x:0,n:0,best:state.best};save();sync(true);setup()}
+function card(){let end=state.scores.length===18,html='<small>J.GOLF · PAR 72</small><h2>'+(end?'Rundan klar!':'Scorekort')+'</h2><table><tr>'+('<th>Hål</th><th>Par</th><th>Slag</th>').repeat(2)+'</tr>';for(let i=0;i<9;i++){html+='<tr>';for(let j of [i,i+9])html+='<td>'+(j+1)+'</td><td>'+holes[j][1]+'</td><td><em>'+(state.scores[j]??(j===idx?state.n+'*':'–'))+'</em></td>';html+='</tr>'}
+html+='</table><p>'+state.scores.reduce((a,b)=>a+b,0)+' slag på '+state.scores.length+' hål · '+fmt(score())+'</p>'+(state.best!=null?'<small>PERSONBÄSTA '+fmt(state.best)+'</small>':'');
+show(html,end?'Ny runda':'Fortsätt',end?()=>restart():()=>{});if(state.code)button('Visa spelrummet',room);if(end&&!ble){button(state.sent?'Resultatet registrerat':'Sparar…',finish).id='upload';finish();button('Topplista',()=>board(card))}if(!end){let btn=document.createElement('button');btn.textContent='Börja om';modal.append(btn);btn.onclick=()=>{modal.close();show('<h2>Börja om?</h2><p>Din pågående runda försvinner.</p>','Avbryt');let yes=btn.cloneNode(true);modal.append(yes);yes.onclick=()=>{modal.close();restart()}}}}
+$('#help').onclick=()=>show('<h2>Så spelar du</h2><p>Sikta på lägst antal slag över 18 hål. Bollen riktas automatiskt mot flaggan.</p><p>Byt klubba med pilarna. Avståndet ovanför klubban gäller vid 100 % kraft. Dra reglaget och tryck på SLÅ.</p><p>Vatten och slag utanför banan ger ett pliktslag. I bunkern fungerar wedge bäst. Putta nära hålet.</p>','Spela')
+$('#card').onclick=card;$('#shot').onclick=shot;slider.oninput=ui;
+for(let [id,d] of [['#prev',-1],['#next',1]])$(id).onclick=()=>{k=(k+d+6)%6;ui()}
+let drag;c.onpointerdown=e=>{if(anim)return;drag=[e.clientY,+slider.value];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(drag&&!anim){slider.value=drag[1]+(drag[0]-e.clientY)/2;ui()}};c.onpointercancel=c.onpointerup=()=>drag=null;
+const ble=window.webkit?.messageHandlers?.golf, invite=new URLSearchParams(location.search).get('rum')?.toUpperCase(), endpoint='/api/play';
+let busy=false,players=[],timer,dirty=false,posting=false
+function button(label,fn,primary=false){let b=document.createElement('button');b.textContent=label;b.className=primary?'primary':'';b.onclick=fn;modal.append(b);return b}
+function screen(html){modal.innerHTML=html;if(!modal.open)modal.showModal()}
+function error(msg){let e=$('#err');if(e)e.textContent=msg;else $('#msg').textContent=msg}
+async function request(action,s=state){
+ const res=await fetch(endpoint,action==='board'?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:s.id,name:s.name,code:s.code,n:s.n,scores:s.scores})})
+ const data=await res.json();if(!res.ok)throw Error(data.error||'Ingen kontakt');return data
+}
+function lobby(){
+ clearInterval(timer);$('#live').hidden=true
+ screen('<img width="74" style="border-radius:16px" src="icon-180.png"><h2>J<em>.</em>GOLF</h2><small>18 HÅL · 1–4 SPELARE</small><input type="text" autocomplete="off" maxlength="14" id="nick" placeholder="Ditt spelarnamn" aria-label="Spelarnamn"><div class="notice">Ditt namn och resultat visas på den offentliga topplistan efter 18 hål. Välj ett smeknamn.</div><div id="err"></div>')
+ $('#nick').value=state.name||''
+ if(!ble){
+ button('Spela själv',()=>start('solo'),!invite)
+ button('Skapa rum',()=>start('create'))
+ modal.insertAdjacentHTML('beforeend','<input type="text" maxlength="6" placeholder="Rumskod" aria-label="Rumskod" id="code" autocapitalize="characters">')
+ $('#code').value=invite||''
+ button('Gå med i rum',()=>start('join'),!!invite)
+ button('Topplista',()=>board(lobby))
+ }else{
+ $('.notice').textContent='Bluetooth · Spela nära varandra med appen öppen. Resultaten stannar på telefonerna.'
+ button('Skapa Bluetooth-rum',()=>start('host'),true)
+ modal.insertAdjacentHTML('beforeend','<input type="text" maxlength="6" id="code" placeholder="Rumskod">')
+ button('Anslut via Bluetooth',()=>start('guest'))
+ button('Spela själv',()=>start('solo'))
+ }
+}
+async function start(action){
+ if(busy)return
+ const name=$('#nick').value.trim().normalize('NFC')
+ if(!/^[- ._\p{L}\p{N}]{1,14}$/u.test(name))return error('Skriv ett namn med bokstäver eller siffror.')
+ const code=['create','host'].includes(action)?Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join(''):action==='solo'?'':$('#code').value.toUpperCase().trim()
+ if(action!=='solo'&&!/^[A-Z0-9]{6}$/.test(code))return error('Fyll i sex tecken.')
+ let s={id:crypto.randomUUID(),name,code,action,scores:[],n:0,x:0,best:state.name===name?state.best:null}
+ busy=true
+ try{
+ players=code&&!ble?(await request(action,s)).players:[]
+ state=s;save();modal.close();setup();connect()
+ if(code)room()
+ }catch(e){error(e instanceof SyntaxError?'Ingen kontakt. Försök igen.':e.message)}finally{busy=false}
+}
+function connect(){
+ clearInterval(timer);$('#live').hidden=!state.code
+ if(!state.code)return
+ $('#live').textContent='Rum '+state.code+' · Ansluter…'
+ if(ble){ble.postMessage({action:state.action,code:state.code});sync(true)}
+ else{sync(true);timer=setInterval(()=>{if(!document.hidden)sync()},3500)}
+}
+function renderTeam(){
+ let standings=players.map(p=>({...p,strokes:p.scores.reduce((a,b)=>a+b,0)+p.n,diff:p.scores.reduce((v,n,i)=>v+n-holes[i][1],0)})).sort((a,b)=>a.diff-b.diff||b.scores.length-a.scores.length)
+ $('#live').textContent=state.code+' · '+standings.length+'/4  '+standings.map(p=>p.name.slice(0,4)+' '+fmt(p.diff)).join('  ')
+ if(!$('#team'))return
+ $('#team').innerHTML='<tr><th>Namn</th><th>Klara</th><th>Slag</th><th>+/−</th></tr>'
+ for(let p of standings){let tr=$('#team').insertRow();for(let val of [p.name,p.scores.length,p.strokes,fmt(p.diff)])tr.insertCell().textContent=val}
+ $('#status').textContent=standings.length>1&&standings.every(p=>p.scores.length===18)?'Vinnare · '+standings.filter(p=>p.diff===standings[0].diff).map(p=>p.name).join(' & '):'Spela samtidigt i egen takt.'
+}
+window.teamUpdate=list=>{players=list;renderTeam()}
+window.bleError=msg=>{$('#live').textContent=msg;if($('#status'))$('#status').textContent=msg}
+async function sync(write=false){
+ if(!state.code)return
+ if(ble){ble.postMessage({action:'update',name:state.name,scores:state.scores,n:state.n});return}
+ dirty=dirty||write;if(posting)return;posting=true;let s=state
+ try{let op=dirty?'update':'read';dirty=false;let r=await request(op,s);if(state===s){players=r.players;renderTeam()}}
+ catch(e){dirty=true;$('#live').textContent='Ansluter igen · '+s.code;if($('#status'))$('#status').textContent=e.message}
+ finally{posting=false}
+}
+function room(){
+ screen('<small>SPELRUM · MAX 4</small><h2>'+state.code+'</h2><table id="team"></table><div class="notice" id="status"></div>')
+ renderTeam()
+ if(!ble)button('Dela inbjudan',async()=>{let url=location.origin+'/?rum='+state.code;try{if(navigator.share)await navigator.share({title:'J.GOLF',url});else{await navigator.clipboard.writeText(url);$('#status').textContent='Länken kopierad'}}catch{}})
+ button(state.scores.length===18?'Scorekort':'Till banan',()=>{modal.close();if(state.scores.length===18)card()},true)
+ button('Lämna rummet',()=>{show('<h2>Lämna rummet?</h2><p>Din runda avslutas.</p>','Stanna',room);button('Lämna',()=>restart(true))})
+}
+async function board(back){
+ screen('<small>J.GOLF · 18 HÅL</small><h2>Topplista</h2><div class="notice">Bästa rundan per namn · Lägst antal slag vinner</div><div id="err">Hämtar…</div><table id="leaders"></table>')
+ button('Tillbaka',back)
+ let t=$('#leaders')
+ try{let rows=await request('board');if(!t.isConnected)return;$('#err').textContent=rows.length?'':'Ingen har gått klart än.'
+ t.innerHTML='<tr><th>#</th><th>Namn</th><th>Slag</th><th>+/−</th></tr>'
+ rows.forEach((p,i)=>{let tr=t.insertRow();for(let v of [i+1,p.name,p.total,fmt(p.total-72)])tr.insertCell().textContent=v})
+ }catch{if(t.isConnected)error('Topplistan är tillfälligt offline.')}
+}
+async function finish(){
+ if(ble||state.sent)return
+ let s=state;try{await request('finish',s);s.sent=true;if(s===state){save();if($('#upload'))$('#upload').textContent='Resultatet registrerat'}}catch{if($('#upload'))$('#upload').textContent='Kunde inte spara · Tryck för nytt försök'}
+}
+function restart(leave=false){
+ if(state.code&&ble)ble.postMessage({action:'stop'})
+ if(state.code&&!ble&&(leave||state.scores.length<18))request('leave').catch(()=>{})
+ clearInterval(timer);state={name:state.name,best:state.best,scores:[],n:0,x:0};save();setup();lobby()
+}
+$('#live').onclick=room
+$('#ranking').onclick=()=>ble?card():board(()=>modal.close())
+if(ble)$('#ranking').hidden=true
+setup()
+if(!state.id||ble&&state.code)lobby()
+else{connect();if(state.scores.length===18)card();else if(invite&&invite!==state.code){show('<h2>Byt runda?</h2><p>Du har en pågående runda.</p>','Fortsätt rundan');button('Byt till inbjudan',()=>restart(true))}}
+window.onresize=resize
+</script></html>
