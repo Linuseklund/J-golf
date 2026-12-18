@@ -740,7 +740,7 @@ $('#shot').onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.preventDefault();la
 $('#shot').onclick=e=>{if(e.detail===0&&performance.now()-lastPress>400)hit()};slider.oninput=ui;
 for(let [id,d] of [['#prev',-1],['#next',1]])$(id).onclick=()=>{k=(k+d+6)%6;ui()}
 const ble=window.webkit?.messageHandlers?.golf, invite=new URLSearchParams(location.search).get('rum')?.toUpperCase(), endpoint='/api/play';
-let busy=false,players=[],timer,dirty=false,posting=false
+let btStarted=false,btConnected=false,btMessage='',busy=false,players=[],timer,dirty=false,posting=false
 function button(label,fn,primary=false){let b=document.createElement('button');b.textContent=label;b.className=primary?'primary':'';b.onclick=fn;modal.append(b);return b}
 function screen(html){modal.classList.remove('entry');modal.innerHTML=html;if(!modal.open)modal.showModal()}
 function error(msg){let e=$('#err');if(e)e.textContent=msg;else $('#msg').textContent=msg}
@@ -765,7 +765,7 @@ function lobby(){
  }else{
  $('.notice').textContent='Bluetooth · Spela nära varandra med appen öppen. Resultaten stannar på telefonerna.'
  button('Skapa Bluetooth-rum',()=>start('host'),true)
- modal.insertAdjacentHTML('beforeend','<input type="text" maxlength="6" id="code" placeholder="Rumskod">')
+ modal.insertAdjacentHTML('beforeend','<input type="text" maxlength="6" id="code" aria-label="Rumskod" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="Rumskod">')
  button('Anslut via Bluetooth',()=>start('guest'))
  button('Spela själv',()=>start('solo'))
  }
@@ -779,12 +779,12 @@ async function start(action){
  const code=['create','host'].includes(action)?Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join(''):action==='solo'?'':$('#code').value.toUpperCase().trim()
  if(action!=='solo'&&!/^[A-Z0-9]{6}$/.test(code))return error('Fyll i sex tecken.')
  let course=+$('#course').value
- let s={id:crypto.randomUUID(),course,name,code,action,scores:[],n:0,x:0,best:state.name===name&&course===(state.course||0)?state.best:null}
+ let s={id:ble?'local':crypto.randomUUID(),course,name,code,action,scores:[],n:0,x:0,best:state.name===name&&course===(state.course||0)?state.best:null}
  busy=true
  try{
  players=[]
  if(code&&!ble){let roomInfo=await request(action,s);players=roomInfo.players;s.course=roomInfo.course??0}
- if(ble&&code){if(action==='host')s.code=String(course)+code.slice(1);else s.course=Number(code[0])||0;if(s.course>2)return error('Ogiltig kod')}
+ if(ble&&code){if(action==='guest'&&!/^[012][A-HJ-NP-Z2-9]{5}$/.test(code))return error('Kontrollera värdens kod på sex tecken.');if(action==='host')s.code=String(course)+code.slice(1);else s.course=Number(code[0])||0;if(s.course>2)return error('Ogiltig kod')}
  state=s;save();modal.close();setup();connect()
  if(code)room()
  }catch(e){error(e instanceof SyntaxError?'Ingen kontakt. Försök igen.':e.message)}finally{busy=false}
@@ -793,7 +793,7 @@ function connect(){
  clearInterval(timer);$('#live').hidden=!state.code
  if(!state.code)return
  $('#live').textContent='Rum '+state.code+' · Ansluter…'
- if(ble){ble.postMessage({action:state.action,code:state.code});sync(true)}
+ if(ble){btStarted=false;btConnected=false;btMessage='Ansluter…';ble.postMessage({action:state.action,code:state.code});sync(true)}
  else{sync(true);timer=setInterval(()=>{if(!document.hidden)sync()},3500)}
 }
 function renderTeam(){
@@ -804,8 +804,21 @@ function renderTeam(){
  for(let p of standings){let tr=$('#team').insertRow();for(let val of [p.name,p.scores.length,p.strokes,fmt(p.diff)])tr.insertCell().textContent=val}
  $('#status').textContent=standings.length>1&&standings.every(p=>p.scores.length===18)?'Vinnare · '+standings.filter(p=>p.diff===standings[0].diff).map(p=>p.name).join(' & '):'Spela samtidigt i egen takt.'
 }
-window.teamUpdate=list=>{players=list;renderTeam()}
-window.bleError=msg=>{$('#live').textContent=msg;if($('#status'))$('#status').textContent=msg}
+function updateLobby(){
+ let b=$('#beginMatch')
+ if(!b)return
+ b.disabled=!btConnected||(!btStarted&&(state.action!=='host'||players.length<2))
+ b.textContent=btStarted?'Till banan':state.action==='host'?'Starta för alla ('+players.length+'/4)':'Väntar på värden'
+ $('#status').textContent=btMessage||'Dela koden med de andra spelarna. Håll alla telefoner nära varandra.'
+}
+window.teamUpdate=(list,running)=>{
+ if(!ble||!state.code||!Array.isArray(list)||list.length>4)return
+ let begin=running&&!btStarted
+ players=list;btConnected=true;btMessage='';btStarted=running;renderTeam()
+ if(begin&&$('#beginMatch')&&modal.open)modal.close()
+ if(!btStarted)updateLobby()
+}
+window.bleError=msg=>{btConnected=false;btMessage=msg;updateLobby();$('#live').textContent=msg;if($('#status'))$('#status').textContent=msg}
 async function sync(write=false){
  if(!state.code)return
  if(ble){ble.postMessage({action:'update',name:state.name,scores:state.scores,n:state.n});return}
@@ -818,7 +831,10 @@ function room(){
  screen('<small>'+courses[state.course||0]+' · MAX 4</small><h2>'+state.code+'</h2><table id="team"></table><div class="notice" id="status"></div>')
  renderTeam()
  if(!ble)button('Dela inbjudan',async()=>{let url=location.origin+'/?rum='+state.code;try{if(navigator.share)await navigator.share({title:'J.GOLF',url});else{await navigator.clipboard.writeText(url);$('#status').textContent='Länken kopierad'}}catch{}})
- button(state.scores.length===18?'Scorekort':'Till banan',()=>{modal.close();if(state.scores.length===18)card()},true)
+ if(ble&&!btStarted){
+ let begin=button('Ansluter…',()=>{if(btStarted)modal.close();else if(state.action==='host'&&btConnected&&players.length>=2)ble.postMessage({action:'begin'})},true)
+ begin.id='beginMatch';updateLobby()
+ }else button(state.scores.length===18?'Scorekort':'Till banan',()=>{modal.close();if(state.scores.length===18)card()},true)
  button('Lämna rummet',()=>{show('<h2>Lämna rummet?</h2><p>Din runda avslutas.</p>','Stanna',room);button('Lämna',()=>restart(true))})
 }
 async function board(back,course=+($('#course')?.value??state.course??0)){
@@ -845,7 +861,10 @@ $('#live').onclick=room
 $('#ranking').onclick=()=>ble?card():board(()=>modal.close())
 if(ble)$('#ranking').hidden=true
 setup()
-if(!state.id||ble&&state.code)lobby()
+if(ble&&state.id&&state.code){
+ show('<h2>Fortsätt rundan?</h2><p>Bluetooth · '+state.code+'</p>','Återanslut',()=>{connect();room()})
+ button('Ny runda',()=>restart(true))
+}else if(!state.id)lobby()
 else{connect();if(state.scores.length===18)card();else if(invite&&invite!==state.code){show('<h2>Byt runda?</h2><p>Du har en pågående runda.</p>','Fortsätt rundan');button('Byt till inbjudan',()=>restart(true))}}
 window.onresize=resize
 </script></html>

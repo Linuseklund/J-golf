@@ -1,0 +1,8 @@
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcarchive
+*.ipa
+*.p8
+*.p12
+*.mobileprovision
