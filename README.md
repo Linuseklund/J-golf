@@ -1,6 +1,6 @@
 # J.GOLF
 
-18 hål för 1–4 spelare. Öppna spelet i mobilen, välj ett smeknamn och dela rumskoden. Gemensam topplista efter 18 hål.
+Tre banor med 18 hål vardera för 1–4 spelare. Öppna spelet i mobilen, välj ett smeknamn och dela rumskoden. Varje bana har en egen topplista. Tryck på kartan för att välja landningsplats. Växla till slagvy, dra i sidled för att finjustera och slå. Repris påverkar inte resultatet.
 
 Webbversionen använder api/play.js som proxy till en separat Worker med R2-lagring. Worker-koden finns i worker.mjs. Spelarnamn är smeknamn utan lösenord. Resultaten rapporteras av klienterna.
 
