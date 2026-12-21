@@ -20,13 +20,14 @@ export default {async fetch(req,env){
  if(req.method==='OPTIONS')return new Response(null,{headers})
  const b=env.BUCKET
  if(!b)return reply({error:'Lagring saknas'},503)
+ if(req.method==='GET'&&new URL(req.url).searchParams.get('course')==='4')return reply({course:4,rows:await (await b.get('tour-4'))?.json()||[]})
  if(req.method==='GET')return reply(await (await b.get(new URL(req.url).searchParams.get('course')==='3'?'board':'tour-'+([1,2].includes(+new URL(req.url).searchParams.get('course'))?+new URL(req.url).searchParams.get('course'):0)))?.json()||[])
  let d=await req.json().catch(()=>null)
  if(!d||!/^[-a-z0-9]{32,40}$/.test(d.id)||typeof d.name!=='string'||!/^[- ._\p{L}\p{N}]{1,14}$/u.test(d.name)||!d.name.trim()||!Array.isArray(d.scores)||d.scores.length>18||!d.scores.every((x,i)=>Number.isInteger(x)&&x>=1&&x<1000)||!Number.isInteger(d.n)||d.n<0||d.n>999)return reply({error:'Kontrollera namn och resultat'},400)
- let course=[1,2].includes(d.course)?d.course:0;let {name,id,scores,n,code,action}=d, total=scores.reduce((x,y)=>x+y,0)
+ let course=[1,2,4].includes(d.course)?d.course:0;let {name,id,scores,n,code,action}=d, total=scores.reduce((x,y)=>x+y,0)
  if(action==='finish'&&scores.length===18){
- const lengths=[345,148,464,312,177,396,507,270,355,378,164,480,327,202,411,284,526,368]
- if(scores.some((n,i)=>n*265<lengths[i]*[.87,1,1.08][course]-1))return reply({error:'Ogiltig score'},400)
+ const lengths=course===4?[477,378,144,334,248,464,151,296,324,135,128,473,300,316,332,343,324,146]:[345,148,464,312,177,396,507,270,355,378,164,480,327,202,411,284,526,368]
+ if(scores.some((n,i)=>n*265<lengths[i]*[.87,1,1.08,1,1][course]-1))return reply({error:'Ogiltig score'},400)
  let rows=await change(b,'tour-'+course,old=>[...(old||[]).filter(p=>p.name.toLowerCase()!==name.toLowerCase()||p.total<total),{name,total}].sort((a,b)=>a.total-b.total).filter((p,i,l)=>l.findIndex(q=>q.name.toLowerCase()===p.name.toLowerCase())===i).slice(0,100))
  return rows instanceof Response?rows:reply(rows)
  }
