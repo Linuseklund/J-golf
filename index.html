@@ -49,7 +49,50 @@
 <dialog></dialog>
 <script>
 const $=s=>document.querySelector(s),c=$('#hud'),g=c.getContext('2d'),bg=document.createElement('canvas'),a=bg.getContext('2d'),slider=$('input'),modal=$('dialog'),pi=Math.PI;
-const holes=[ [345,4,0,42,58,75],[148,3,7,28,69,85],[464,5,-4,57,72,41],[312,4,12,24,39,68],[177,3,-8,51,81,17],[396,4,4,67,81,47],[507,5,8,33,45,79],[270,4,-5,60,78,38],[355,4,5,40,63,84],[378,4,-6,26,47,63],[164,3,10,39,76,83],[480,5,0,51,68,31],[327,4,9,65,84,38],[202,3,-9,20,71,79],[411,4,6,36,55,72],[284,4,11,45,76,28],[526,5,-3,61,78,39],[368,4,8,48,70,82]];
+const classic=[ [345,4,0,42,58,75],[148,3,7,28,69,85],[464,5,-4,57,72,41],[312,4,12,24,39,68],[177,3,-8,51,81,17],[396,4,4,67,81,47],[507,5,8,33,45,79],[270,4,-5,60,78,38],[355,4,5,40,63,84],[378,4,-6,26,47,63],[164,3,10,39,76,83],[480,5,0,51,68,31],[327,4,9,65,84,38],[202,3,-9,20,71,79],[411,4,6,36,55,72],[284,4,11,45,76,28],[526,5,-3,61,78,39],[368,4,8,48,70,82]];
+// Tee 53, https://www.togk.se/banstatus. Geometry estimated from playing notes.
+// metres, par, rise factor, bend, half width, bunkers [offset, metres from pin, radius], water
+const torekov=[
+ [477,5,0,-8,24,[[15,12,6],[9,23,4],[-14,-8,4]]],
+ [378,4,-3,6,30,[[-14,10,5],[14,9,5]]],
+ [144,3,1,0,17,[[14,12,5],[-14,-6,4]]],
+ [334,4,3,-20,20,[[-17,125,6],[15,9,5]]],
+ [248,4,0,4,19,[]],
+ [464,5,-7,14,23,[[-13,14,5],[16,5,6]]],
+ [151,3,1,0,16,[[13,9,5],[-13,14,4]]],
+ [296,4,1,-9,24,[],[]],
+ [324,4,-2,23,19,[[16,7,5]]],
+ [135,3,8,0,17,[[13,6,4]]],
+ [128,3,0,0,18,[[-14,4,4],[12,14,4]]],
+ [473,5,6,-13,22,[[-14,5,4]],[[29,442,22,28,-.35]]],
+ [300,4,1,-8,21,[[17,104,6],[15,9,5]],[[-28,288,17,25,.1]]],
+ [316,4,4,9,18,[[0,19,6],[16,4,4]]],
+ [332,4,0,5,29,[[16,-3,4]]],
+ [343,4,-1,-5,21,[[22,125,13],[-15,5,5],[14,12,5]]],
+ [324,4,2,0,18,[[-19,103,6],[18,116,6],[-15,7,4],[14,10,4]]],
+ [146,3,1,0,16,[[-8,16,6],[7,17,6]]]
+]
+let holes=classic
+const links=()=>holes===torekov
+function wallStart(){return ({6:D-42,8:-20,11:D*.45,16:-20,17:-20,5:-20,13:-20})[idx]??Infinity}
+function wallX(z){return center(z)-([6,8,17].includes(idx)?24:36)}
+function creek(x){return D-22+2.6*sin(x*.19)}
+function coastalTerrain(){
+ let [, , , , ,sand,water=[]]=holes[idx]
+ traps=sand.map(([x,d,r])=>[center(D-d)+x,D-d,r,r*1.17,.23])
+ ponds=water.map(p=>p.slice())
+ if(idx===7)for(let x=-58;x<=58;x+=2)ponds.push([x,creek(x),2,1.5,0])
+}
+function drawWalls(){
+ a.save()
+ function stone(x,z){
+ a.fillStyle='#484a3f';a.fillRect(x-1,z-1,2.4,2.4)
+ a.fillStyle=rand()>.5?'#bcb7a3':'#948d78';a.fillRect(x-.9,z-.85,1.8,1.7)
+ }
+ for(let z=wallStart();z<D+36;z+=2)stone(wallX(z),z)
+ if(idx===7)for(let x=-65;x<66;x+=2)stone(x,D+21)
+ a.restore()
+}
 let state={scores:[],x:0,n:0,best:null},audio,on=true,W,H,D,P,L,R,B,E,idx,k,anim=null,seed,scale,base;
 try{state=JSON.parse(localStorage.jgolf2)||state}catch{}
 if(state.id&&state.course==null){state.course=1;state.x=clamp(state.x,0,holes[Math.min(17,state.scores.length)][0]+31)}
@@ -58,7 +101,7 @@ function tone(f,t=.1,delay=0){if(!on||!audio)return;let o=audio.createOscillator
 function soundIcon(){$('#sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z M16 9Q19 12 16 15 '+(on?'M19 6Q25 12 19 18':'M2 2L22 22')+'"/></svg>'}soundIcon();$('#sound').onclick=()=>{on=!on;soundIcon()}
 const names=['Driver','Trä 3','Järn 5','Järn 8','Wedge','Putter'],dist=[244,210,166,131,85,32],height=[.19,.24,.31,.39,.5,0];
 let replay=null,groundPixels,plane=document.createElement('canvas'),floorCtx=plane.getContext('2d'),planeImage,planePixels
-const courses=['Ängsö','Skärgården','Fjällpasset'],clamp=(n,l,h)=>Math.max(l,Math.min(h,n)),mix=(a,b,t)=>a+(b-a)*t,rand=()=>((seed=seed*16807%2147483647)/2147483647),sin=Math.sin,cos=Math.cos,TAU=2*pi
+const courses=['Ängsö','Skärgården','Fjällpasset','Original','Torekov'],clamp=(n,l,h)=>Math.max(l,Math.min(h,n)),mix=(a,b,t)=>a+(b-a)*t,rand=()=>((seed=seed*16807%2147483647)/2147483647),sin=Math.sin,cos=Math.cos,TAU=2*pi
 let level=0,mode='map',aim=0,wx,wz,trees=[],ponds=[],traps=[],sprites=[],courseKey='',density,ms,origin,scene,view,windage,toast='',yaw=0
 const sx=()=>state.side||0,sz=()=>state.x,distTo=(x,z)=>Math.hypot(x-sx(),z-sz()),remaining=()=>distTo(0,D),score=()=>state.scores.reduce((s,n,i)=>s+n-holes[i][1],0),fmt=n=>n>0?'+'+n:n||'E'
 function dot(ctx,x,y,r,col,ry=r,angle=0){ctx.beginPath();ctx.ellipse(x,y,r,ry,angle,0,TAU);ctx.fillStyle=col;ctx.fill()}
@@ -69,12 +112,13 @@ function badge(x,y,t,bg='#0b2928ec',fg='white'){
  g.font='bold 12px Arial';let w=g.measureText(t).width+21;x=clamp(x,w/2+5,W-w/2-5)
  g.fillStyle=bg;g.beginPath();g.roundRect(x-w/2,y-13,w,26,13);g.fill();label(x,y+4,t,fg)
 }
-function center(z){let f=clamp(z/D,0,1);return sin(f*pi)*(sin(idx*4.4+level+1.3)*(16+level*15)+sin(f*TAU+idx)*level*10)}
-function width(z){return (27-level*4)*(1+.13*sin(z*.081+idx)+.095*cos(z*.05))}
-function coast(z){return 85+11*sin(z*.034)+9*cos(z*.033+idx)+center(z)*.46}
+function center(z){let f=clamp(z/D,0,1);if(links())return holes[idx][3]*sin(pi*f)**2;return sin(f*pi)*(sin(idx*4.4+level+1.3)*(16+level*15)+sin(f*TAU+idx)*level*10)}
+function width(z){if(links())return holes[idx][4]*(1+.1*sin(z*.06+idx))*(idx===1?1-.56*smooth((z-D+85)/75):1);return (27-level*4)*(1+.13*sin(z*.081+idx)+.095*cos(z*.05))}
+function coast(z){if(links())return [122,105,58,87,115,91,51,112,123,128,95,119,92,98,111,113,134,105][idx]+5*sin(z*.06+idx);return 85+11*sin(z*.034)+9*cos(z*.033+idx)+center(z)*.46}
 function inside(x,z,[cx,cz,rx,rz,r]){let dx=x-cx,dz=z-cz;return ((dx*cos(r)-dz*sin(r))/rx)**2+((dz*cos(r)+dx*sin(r))/rz)**2<=1}
 function lie(x,z){
  if(Math.abs(x)>110||z< -26||z>D+35)return 'Utanför'
+ if(links()&&((z>=wallStart()&&x<=wallX(z))||(idx===7&&z>=D+21)))return 'Utanför'
  if(ponds.some(p=>inside(x,z,p))||level===1&&x>coast(z))return 'Vatten'
  if(traps.some(p=>inside(x,z,p)))return 'Bunker'
  if(Math.hypot(x,(z-D)*.88)<16-level*2)return 'Green'
@@ -98,6 +142,7 @@ function sprite(i){
 }
 function terrain(){
  seed=241+idx*149+level*131;trees=[];traps=[];ponds=[]
+ if(links())coastalTerrain();else{
  let side=idx%2?1:-1,z=D*(holes[idx][3]+holes[idx][4])/200
  let size=level===0?18:26
  ponds.push([center(z)+side*(level===0?34:level===1?18:4),z,size,Math.min(42,D*.09),side*.45])
@@ -105,16 +150,16 @@ function terrain(){
  for(let i=0;i<2+level*2;i++){
  let n=i%2?-1:1,zz=i<2?D-8-rand()*14:D*(.27+.11*i)
  traps.push([center(zz)+n*(i<2?16+rand()*5:width(zz)*.64),zz,5+rand()*4,7+rand()*5,n*.58])
- }
+ }}
  density=3;bg.width=360*density;bg.height=(D+180)*density
  a.setTransform(density,0,0,-density,180*density,(D+90)*density)
- a.fillStyle=['#478341','#396f42','#42693c'][level];a.fillRect(-180,-90,360,D+180)
+ a.fillStyle =links()?'#9b994e':['#478341','#396f42','#42693c'][level];a.fillRect(-180,-90,360,D+180)
  function ribbon(extra,color){
  a.beginPath();for(let z=-6;z<=D+4;z+=2)a.lineTo(center(z)-width(z)-extra,z)
  for(let z=D+4;z>=-6;z-=2)a.lineTo(center(z)+width(z)+extra,z)
  a.closePath();a.lineJoin='round';a.lineWidth=12;a.strokeStyle=color;a.stroke();a.fillStyle=color;a.fill()
  }
- ribbon(3,'#58903d');ribbon(-6,gradient(a,-60,0,65,D,'#80b64b','#72a943','#a1bd59'))
+ ribbon(3,'#58903d');ribbon(-6,links()?gradient(a,-60,0,65,D,'#94ac56','#85a44d','#b0bc6b'):gradient(a,-60,0,65,D,'#80b64b','#72a943','#a1bd59'))
  a.save();a.clip();for(let z=-20;z<D+60;z+=17){a.fillStyle='#fffda321';a.fillRect(-160,z,320,8.5)}a.restore()
  for(let n=0;n<3;n++)dot(a,0,D,18-level*2-n*1.6,['#477e33','#94bf50','#aecf68'][n],(18-level*2-n*1.6)*1.14)
  a.fillStyle='#8cc54c';a.fillRect(-6,-5,12,10)
@@ -122,6 +167,7 @@ function terrain(){
  if(level===1){
  a.beginPath();for(let z=-90;z<D+90;z+=2)a.lineTo(coast(z),z);a.lineTo(180,D+90);a.lineTo(180,-90);a.fillStyle='#2795a7';a.strokeStyle='#e7d89a';a.lineWidth=6;a.stroke();a.fill()
  }
+ if(links())drawWalls()
  for(let p of [...traps,...ponds]){
  let [x,z,r,h,t]=p,w=ponds.includes(p);a.save();a.translate(x,z);a.rotate(t)
  dot(a,0,0,r+1.4,'#396935',h+1.4)
@@ -131,11 +177,12 @@ function terrain(){
  a.restore()
  }
  sprites=engine?[]:Array.from({length:6},(_,i)=>sprite(i))
- for(let i=0;i<1100;i++){
+ for(let i=0;i<(links()?52:1100);i++){
  let x=rand()*252-126,z=rand()*(D+108)-54
  if(Math.abs(x-center(z))<width(z)+6+rand()*11||level===1&&x>coast(z)-4||ponds.some(p=>inside(x,z,p)))continue
- let h=8+rand()*11;trees.push({x,z,h,i:i%6});dot(a,x+h*.23,z-h*.3,h*.22,'#08291959',h*.58,.64)
+ let h=links()?1.3+rand()*2.2:8+rand()*11;trees.push({x,z,h,i:i%6});dot(a,x+h*.23,z-h*.3,h*.22,'#08291959',h*.58,.64)
  }
+ if(links()&&idx===4)for(let x of [-18,18])for(let j=0;j<7;j++)trees.push({x:x+rand()*3,z:D-13+3*j,h:2.7,i:1})
  a.setTransform(1,0,0,1,0,0)
  groundPixels=new Uint32Array(a.getImageData(0,0,bg.width,bg.height).data.buffer)
 }
@@ -183,6 +230,15 @@ const add=(a,b,t=1)=>[a[0]+b[0]*t,a[1]+b[1]*t,a[2]+b[2]*t],sub=(a,b)=>add(a,b,-1
 function hill(x,z){
  let u=smooth((z+2)/26)*(1-smooth((z-D+25)/20))
  let h=(1.3+level*.86)*(sin(z*.038+idx)+.46*cos(x*.087+z*.035)+.32*sin(x*.046-z*.056))
+ if(links()){
+ let y=holes[idx][2]*.55*smooth(z/D)+h*u*.32
+ if(idx===11)y+=3*smooth((z-165)/35)+2*smooth((z-325)/35)
+ if(idx===3)y+=3.8*Math.exp(-(((z-116)/43)**2))
+ if(idx===9)y+=2*smooth((z-D+36)/24)
+ if(idx===4||idx===14||idx===15)y-=2*Math.exp(-(((x-(idx===14?-19:20))/7)**2+((z-D)/10)**2))
+ if(x>coast(z))return -1
+ return y
+}
  return h*u+holes[idx][2]*.55*smooth(z/D)+Math.max(0,Math.abs(x-center(z))-32)*.046*(1+sin(z*.08)) - (level===1&&x>coast(z)?1:0)
 }
 function ground(x,z){
@@ -433,7 +489,7 @@ function makeEngine(){
  for(let layer=0;layer<3;layer++){
  let prev=[]
  for(let i=0;i<=180;i++){
- let t=i*pi/90,rad=330+layer*90,peak=(level===2?105:level===1?32:55)*(1+.5*sin(t*7+layer)+.24*sin(t*13+idx)+.27*rand())*(.42+.32*layer)
+ let t=i*pi/90,rad=330+layer*90,peak=(links()?3:level===2?105:level===1?32:55)*(1+.5*sin(t*7+layer)+.24*sin(t*13+idx)+.27*rand())*(.42+.32*layer)
  let row=[-45,peak*.49,peak].map((h,j)=>[(rad+20*j)*cos(t),h,D*.5+(rad+20*j)*sin(t)])
  if(prev.length)for(let j=1;j<=2;j++){
  let col=level===2&&j===2&&peak>110?[.84,.89,.92]:[.22+.04*layer,.38+.05*layer,.4+.06*layer]
@@ -525,7 +581,7 @@ function sky(y,pan){
  let sun=W*.74,sy=y*.49,glow=g.createRadialGradient(sun,sy,7,sun,sy,H*.37);glow.addColorStop(0,'#fffae5');glow.addColorStop(.08,'#fff5b9ab');glow.addColorStop(1,'#fffedb00');g.fillStyle=glow;g.fillRect(0,0,W,y)
  for(let j=0;j<3;j++){
  g.beginPath();g.moveTo(0,y+1)
- for(let x=0;x<=W+4;x+=3){let t=x/H*5+idx+pan*3+j*2;g.lineTo(x,y-H*(level===2?.18:.105)*(1-j*.26)*(1+.42*sin(t*2)+.16*sin(t*5)+.07*cos(t*31)+.03*sin(t*74)))}
+ for(let x=0;x<=W+4;x+=3){let t=x/H*5+idx+pan*3+j*2;g.lineTo(x,y-H*(links()?.015:level===2?.18:.105)*(1-j*.26)*(1+.42*sin(t*2)+.16*sin(t*5)+.07*cos(t*31)+.03*sin(t*74)))}
  g.lineTo(W,y+1);g.fillStyle=['#7195a4','#507f83','#366763'][j];g.fill()
  }
 }
@@ -652,7 +708,7 @@ function ui(){
  $('#view').textContent=mode==='map'?'Slagvy':'Översikt'
  $('#wind').innerHTML='<span style="display:inline-block;transform:rotate('+(Math.atan2(wx,wz)-(mode==='map'?(W>H?-pi/2:0):aim))+'rad)">↑</span> '+Math.hypot(wx,wz).toFixed(1)+' m/s'
  $('#msg').textContent=toast||(mode==='map'?'Tryck på banan för att sikta':'1. Starta mätaren · 2. Tryck för att slå')
- $('#spot').textContent=courses[level]+' · '+surface()
+ $('#spot').textContent=courses[state.course||0]+' · '+surface()
  $('#length').textContent=plan().d.toFixed(k===5?1:0)+' m'
  let tail=wx*sin(aim)+wz*cos(aim),crosswind=wx*cos(aim)-wz*sin(aim)
  let windText=Math.abs(tail)>Math.abs(crosswind)?(tail>0?'Medvind':'Motvind'):'Sidvind'
@@ -660,11 +716,12 @@ function ui(){
  draw()
 }
 function setup(note=''){
- idx=Math.min(17,state.scores.length);level=state.course||0
+ idx=Math.min(17,state.scores.length);level=state.course||0;holes=level===4?torekov:classic;if(links())level=1
  D=Math.round(holes[idx][0]*[.87,1,1.08][level]);P=holes[idx][1]
- let key=level+'-'+idx; if(courseKey!==key||!state.n)replay=null
+ let key=state.course+'-'+idx; if(courseKey!==key||!state.n)replay=null
  if(courseKey!==key){courseKey=key;terrain()}
  let angle=idx*7.7+level*2+.8+.32*sin(state.n*1.8),wind=Math.max(.7,1.9+level*1.9+sin(idx*1.45)*1.25+.68*sin(state.n*1.75+idx));wx=sin(angle)*wind;wz=cos(angle)*wind
+ if(links()){if(idx===17){wx=-4.5;wz=-1}if(idx===6||idx===2){wx=-1;wz=-5.4}}
  mode=state.n===0?'map':'player';toast=note
  aim=Math.atan2(-sx(),D-sz())
  k=surface()==='Bunker'?4:remaining()<=32?5:Math.max(0,dist.findLastIndex(d=>d>=remaining()/(surface()==='Ruff'?.84:1)))
@@ -731,7 +788,7 @@ function lock(b){document.querySelectorAll('button,input').forEach(el=>el.disabl
 function show(html,label,fn=()=>{}){modal.classList.remove('entry');modal.innerHTML=html+'<button class="primary">'+label+'</button>';modal.querySelector('.primary').onclick=()=>{modal.close();fn()};modal.showModal()}
 modal.oncancel=e=>e.preventDefault()
 function reset(){state={scores:[],x:0,n:0,best:state.best};save();sync(true);setup()}
-function card(){let end=state.scores.length===18,html='<small>J.GOLF · PAR 72</small><h2>'+(end?'Rundan klar!':'Scorekort')+'</h2><table><tr>'+('<th>Hål</th><th>Par</th><th>Slag</th>').repeat(2)+'</tr>';for(let i=0;i<9;i++){html+='<tr>';for(let j of [i,i+9])html+='<td>'+(j+1)+'</td><td>'+holes[j][1]+'</td><td><em>'+(state.scores[j]??(j===idx?state.n+'*':'–'))+'</em></td>';html+='</tr>'}
+function card(){let end=state.scores.length===18,html='<small>J.GOLF · PAR '+(links()?70:72)+'</small><h2>'+(end?'Rundan klar!':'Scorekort')+'</h2><table><tr>'+('<th>Hål</th><th>Par</th><th>Slag</th>').repeat(2)+'</tr>';for(let i=0;i<9;i++){html+='<tr>';for(let j of [i,i+9])html+='<td>'+(j+1)+'</td><td>'+holes[j][1]+'</td><td><em>'+(state.scores[j]??(j===idx?state.n+'*':'–'))+'</em></td>';html+='</tr>'}
 html+='</table><p>'+state.scores.reduce((a,b)=>a+b,0)+' slag på '+state.scores.length+' hål · '+fmt(score())+'</p>'+(state.best!=null?'<small>PERSONBÄSTA '+fmt(state.best)+'</small>':'');
 show(html,end?'Ny runda':'Fortsätt',end?()=>restart():()=>{});if(state.code)button('Visa spelrummet',room);if(end&&!ble){button(state.sent?'Resultatet registrerat':'Sparar…',finish).id='upload';finish();button('Topplista',()=>board(card))}if(!end){let btn=document.createElement('button');btn.textContent='Börja om';modal.append(btn);btn.onclick=()=>{modal.close();show('<h2>Börja om?</h2><p>Din pågående runda försvinner.</p>','Avbryt');let yes=btn.cloneNode(true);modal.append(yes);yes.onclick=()=>{modal.close();restart()}}}}
 $('#help').onclick=()=>show('<h2>Så spelar du</h2><p>Sikta på lägst antal slag över 18 hål. Välj ett mål i översikten. Klubba och kraft föreslås automatiskt. Tryck på Till slag för att se spelaren bakifrån.</p><p>Byt klubba med pilarna. 1. Starta mätaren · 2. Tryck för att slå. Vindpilen visar vart det blåser. Reglaget på kartan väljer din målkraft. Tryck Starta och tryck igen när nålen når det vita fältet. Vinden påverkar bollflykten men inte puttar. Bollen studsar och rullar efter landning.</p><p>Vatten och slag utanför banan ger ett pliktslag. I bunkern fungerar wedge bäst. Putta nära hålet.</p>','Spela')
@@ -745,6 +802,11 @@ function button(label,fn,primary=false){let b=document.createElement('button');b
 function screen(html){modal.classList.remove('entry');modal.innerHTML=html;if(!modal.open)modal.showModal()}
 function error(msg){let e=$('#err');if(e)e.textContent=msg;else $('#msg').textContent=msg}
 async function request(action,s=state){
+ if(s.course===4){
+ const info=await (await fetch(endpoint+'?course=4',{cache:'no-store'})).json()
+ if(info.course!==4)throw Error('Torekov är tillgänglig för solospel. Servern behöver uppdateras för onlinespel.')
+ if(action==='board')return info.rows
+ }
  const res=await fetch(endpoint+'?course='+(s.course||0),action==='board'?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,course:s.course||0,id:s.id,name:s.name,code:s.code,n:s.n,scores:s.scores})})
  const data=await res.json();if(!res.ok)throw Error(data.error||'Ingen kontakt');return data
 }
@@ -752,7 +814,7 @@ function lobby(){
  clearInterval(timer);$('#live').hidden=true
  screen('<img width="74" style="border-radius:16px" src="icon-180.png"><h2>J<em>.</em>GOLF</h2><small>18 HÅL · 1–4 SPELARE</small><input type="text" autocomplete="off" maxlength="14" id="nick" placeholder="Ditt spelarnamn" aria-label="Spelarnamn"><div class="notice">Ditt namn och resultat visas på den offentliga topplistan efter 18 hål. Välj ett smeknamn.</div><div id="err"></div>')
  modal.classList.add('entry')
- $('#nick').insertAdjacentHTML('beforebegin','<select id="course" aria-label="Bana"><option value="0">Ängsö · Lätt</option><option value="1">Skärgården · Medel</option><option value="2">Fjällpasset · Svår</option></select>')
+ $('#nick').insertAdjacentHTML('beforebegin','<select id="course" aria-label="Bana"><option value="0">Ängsö · Lätt</option><option value="1">Skärgården · Medel</option><option value="2">Fjällpasset · Svår</option><option value="4">Torekov · Tee 53 · Par 70</option></select>')
  $('#course').value=state.course||0
  $('#nick').value=state.name||'';$('#course').onchange=()=>{if(state.course!==+$('#course').value)state.best=null;state.course=+$('#course').value;setup()}
  if(!ble){
@@ -784,7 +846,7 @@ async function start(action){
  try{
  players=[]
  if(code&&!ble){let roomInfo=await request(action,s);players=roomInfo.players;s.course=roomInfo.course??0}
- if(ble&&code){if(action==='guest'&&!/^[012][A-HJ-NP-Z2-9]{5}$/.test(code))return error('Kontrollera värdens kod på sex tecken.');if(action==='host')s.code=String(course)+code.slice(1);else s.course=Number(code[0])||0;if(s.course>2)return error('Ogiltig kod')}
+ if(ble&&code){if(action==='guest'&&!/^[0124][A-HJ-NP-Z2-9]{5}$/.test(code))return error('Kontrollera värdens kod på sex tecken.');if(action==='host')s.code=String(course)+code.slice(1);else s.course=Number(code[0])||0;if(![0,1,2,4].includes(s.course))return error('Ogiltig kod')}
  state=s;save();modal.close();setup();connect()
  if(code)room()
  }catch(e){error(e instanceof SyntaxError?'Ingen kontakt. Försök igen.':e.message)}finally{busy=false}
@@ -840,17 +902,17 @@ function room(){
 async function board(back,course=+($('#course')?.value??state.course??0)){
  screen('<small>J.GOLF · 18 HÅL</small><h2>Topplista</h2><div class="notice">Bästa rundan per namn · Lägst antal slag vinner</div><div id="err">Hämtar…</div><table id="leaders"></table>')
  button('Tillbaka',back)
- $('#leaders').insertAdjacentHTML('beforebegin','<select aria-label="Topplista per bana" id="boards">'+[...courses,'Original'].map((c,i)=>'<option value="'+i+'">'+c+'</option>').join('')+'</select>')
+ $('#leaders').insertAdjacentHTML('beforebegin','<select aria-label="Topplista per bana" id="boards">'+courses.map((c,i)=>'<option value="'+i+'">'+c+'</option>').join('')+'</select>')
  $('#boards').value=course;$('#boards').onchange=e=>board(back,+e.target.value)
  let t=$('#leaders')
  try{let rows=await request('board',{course});if(!t.isConnected)return;$('#err').textContent=rows.length?'':'Ingen har gått klart än.'
  t.innerHTML='<tr><th>#</th><th>Namn</th><th>Slag</th><th>+/−</th></tr>'
- rows.forEach((p,i)=>{let tr=t.insertRow();for(let v of [i+1,p.name,p.total,fmt(p.total-72)])tr.insertCell().textContent=v})
+ rows.forEach((p,i)=>{let tr=t.insertRow();for(let v of [i+1,p.name,p.total,fmt(p.total-(course===4?70:72))])tr.insertCell().textContent=v})
  }catch{if(t.isConnected)error('Topplistan är tillfälligt offline.')}
 }
 async function finish(){
  if(ble||state.sent)return
- let s=state;try{await request('finish',s);s.sent=true;if(s===state){save();if($('#upload'))$('#upload').textContent='Resultatet registrerat'}}catch{if($('#upload'))$('#upload').textContent='Kunde inte spara · Tryck för nytt försök'}
+ let s=state;try{await request('finish',s);s.sent=true;if(s===state){save();if($('#upload'))$('#upload').textContent='Resultatet registrerat'}}catch{if($('#upload'))$('#upload').textContent=s.course===4?'Sparad lokalt · Försök synka igen':'Kunde inte spara · Tryck för nytt försök'}
 }
 function restart(leave=false){
  if(state.code&&ble)ble.postMessage({action:'stop'})
